@@ -10,11 +10,8 @@
 int main()
 {
 	 int tracker_fd, status,reader_rssi;
-	int8_t rssi = 0;
-	int timeout = 1000;
 	 struct sockaddr_l2 address = {0}; //o 0 e para não ficar com lixo de memoria
 	struct sockaddr_hci addr = {0};
-	struct hci_conn_info_req *req = NULL;
 	uint16_t   handle;
 	int addrl = sizeof(addr);
 	 int addrlen = sizeof(address);
@@ -22,70 +19,96 @@ int main()
 	 bdaddr_t  moto_vg;
 	
 	 str2ba("B8:98:AD:85:0B:2C", &moto_vg);
-	 if ((tracker_fd = socket (AF_BLUETOOTH, SOCK_STREAM, BTPROTO_L2CAP))<0)
-	 {
-		 perror("Erro de socket");
-		 close(tracker_fd);
-		 exit(EXIT_FAILURE);
-	 }
-	 address.l2_family = AF_BLUETOOTH;
-	 address.l2_psm = htobs(25);
-	 address.l2_cid = 0;
-	 bacpy(&address.l2_bdaddr, &moto_vg);
-	 address.l2_bdaddr_type =  BDADDR_BREDR;
-	 if ((status = connect (tracker_fd, (struct sockaddr*)&address, addrlen))< 0)
-	 {
-		 perror("connection failure");
-		 close(tracker_fd);
-		 exit(EXIT_FAILURE);
-	 }
-	 else
-	 {
-		 printf("connect\n");
-	 }
-	if ((reader_rssi = socket (AF_BLUETOOTH, SOCK_RAW, BTPROTO_HCI))< 0)
+	while(1)
 	{
-		perror("RSSI socket error");
-		close(tracker_fd);
+		struct hci_conn_info_req *req = NULL;
+		int8_t rssi = 0;
+		int timeout = 1000;
+        	if ((tracker_fd = socket (AF_BLUETOOTH, SOCK_STREAM, BTPROTO_L2CAP))<0)
+	 	{
+			 perror("Erro de socket");
+			 close(tracker_fd);
+			 sleep(3);
+			continue;
+		}
+		 address.l2_family = AF_BLUETOOTH;
+		 address.l2_psm = htobs(25);
+		 address.l2_cid = 0;
+		 bacpy(&address.l2_bdaddr, &moto_vg);
+		 address.l2_bdaddr_type =  BDADDR_BREDR;
+		 if ((status = connect (tracker_fd, (struct sockaddr*)&address, addrlen))< 0)
+		 {
+			 perror("connection failure");
+			system("loginctl lock-session");
+			 close(tracker_fd);
+			//exit(EXIT_FAILURE);
+			 sleep(5);
+			continue;
+		 }
+		 else
+		 {
+			 printf("connect\n");
+		 }
+		if ((reader_rssi = socket (AF_BLUETOOTH, SOCK_RAW, BTPROTO_HCI))< 0)
+		{
+			perror("RSSI socket error");
+			close(tracker_fd);
+			close(reader_rssi);
+			sleep(5);
+			continue;
+		}
+		addr.hci_family = AF_BLUETOOTH;
+		addr.hci_dev = 0;
+		addr.hci_channel = HCI_CHANNEL_RAW;
+		if (bind(reader_rssi, (struct sockaddr*)&addr, sizeof(addr))< 0)
+		{
+			 perror("bind error");
+			 close(tracker_fd);
+			close(reader_rssi);
+			sleep(5);
+			continue;
+		}
+		if(!(req = malloc(sizeof(struct hci_conn_info_req) + sizeof(struct hci_conn_info))))
+		{
+			perror("Request error");
+			close(tracker_fd);
+			close(reader_rssi);
+			sleep(5);
+			continue;
+		}
+		bacpy (&req->bdaddr, &moto_vg);
+		req->type = ACL_LINK;
+		if(ioctl(reader_rssi, HCIGETCONNINFO, req)< 0)
+		{
+			perror("ioctl error");
+			 close(tracker_fd);
+			 close(reader_rssi);
+			free(req);
+			sleep(5);
+			continue;
+		}
+		if (hci_read_rssi(reader_rssi, req->conn_info->handle, &rssi, timeout) < 0)
+		{
+			perror("error reading RSSI");
+			close(tracker_fd);
+			close(reader_rssi);
+			free(req);
+			sleep(5);
+			continue;
+		}
+		else
+		{
+			printf(" RSSI: %d dBm\n", rssi);
+		}
+		if (rssi != 0)
+		{
+			system("loginctl lock-session");
+		}
+
 		close(reader_rssi);
-		exit(EXIT_FAILURE);
+		 close(tracker_fd);
+		free(req);
+		sleep(5);
 	}
-	addr.hci_family = AF_BLUETOOTH;
-	addr.hci_dev = 0;
-	addr.hci_channel = HCI_CHANNEL_RAW;
-	if (bind(reader_rssi, (struct sockaddr*)&addr, sizeof(addr))< 0)
-	{
-		 perror("bind error");
-		exit(EXIT_FAILURE);
-	}
-	if(!(req = malloc(sizeof(struct hci_conn_info_req) + sizeof(struct hci_conn_info))))
-	{
-		perror("Request error");
-		close(tracker_fd);
-		close(reader_rssi);
-		exit(EXIT_FAILURE);
-	}
-	bacpy (&req->bdaddr, &moto_vg);
-	req->type = ACL_LINK;
-	if(ioctl(reader_rssi, HCIGETCONNINFO, req)< 0)
-	{
-		perror("ioctl error");
-		exit(EXIT_FAILURE);
-	}
-	if (hci_read_rssi(reader_rssi, req->conn_info->handle, &rssi, timeout) < 0)
-	{
-		perror("error reading RSSI");
-		exit(EXIT_FAILURE);
-	}
-	else
-	{
-		printf(" RSSI: %d dBm\n", rssi);
-	}
-	if (rssi != 0)
-	{
-		system("loginctl lock-session");
-	}
-	 close(tracker_fd);
-	free(req);
 	return 0;
 }
