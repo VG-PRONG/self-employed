@@ -7,6 +7,9 @@
 #include <bluetooth/hci_lib.h>
 #include <sys/socket.h>
 #include <sys/ioctl.h>
+#include <gtk/gtk.h>
+#include <libintl.h>
+#include <locale.h>
 int main()
 {
 	 int tracker_fd, status,reader_rssi;
@@ -44,10 +47,6 @@ int main()
 			//exit(EXIT_FAILURE);
 			 sleep(5);
 			continue;
-		 }
-		 else
-		 {
-			 printf("connect\n");
 		 }
 		if ((reader_rssi = socket (AF_BLUETOOTH, SOCK_RAW, BTPROTO_HCI))< 0)
 		{
@@ -103,6 +102,10 @@ int main()
 		if (rssi != 0)
 		{
 			system("loginctl lock-session");
+		}
+		if (rssi == 0)
+		{
+			system("loginctl unlock-session");
 		}
 
 		close(reader_rssi);
