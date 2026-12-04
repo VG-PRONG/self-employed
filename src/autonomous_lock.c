@@ -15,10 +15,7 @@ int main()
 	 int tracker_fd, status,reader_rssi;
 	 struct sockaddr_l2 address = {0}; //o 0 e para não ficar com lixo de memoria
 	struct sockaddr_hci addr = {0};
-	uint16_t   handle;
-	int addrl = sizeof(addr);
 	 int addrlen = sizeof(address);
-	 int opt = 1;
 	 bdaddr_t  moto_vg;
 	
 	 str2ba("B8:98:AD:85:0B:2C", &moto_vg);
